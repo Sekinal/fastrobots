@@ -1,6 +1,6 @@
 [project]
 name = "fastrobots"
-version = "0.1.0"
+version = "0.2.0"
 description = "Blazingly fast robots.txt parser written in Rust"
 readme = "README.md"
 authors = [
@@ -39,4 +39,5 @@ dev = [
     "maturin>=1.10.2",
     "pytest>=9.0.2",
     "pytest-benchmark>=5.2.3",
+    "hypothesis>=6.0",
 ]

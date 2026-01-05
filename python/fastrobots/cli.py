@@ -4,6 +4,7 @@ Command-line interface for fastrobots.
 Usage:
     fastrobots check URL [--agent AGENT]
     fastrobots parse URL [--json]
+    fastrobots lint URL [--strict] [--json]
     fastrobots benchmark [FILE] [--iterations N]
 """
 
@@ -16,12 +17,12 @@ from pathlib import Path
 
 import click
 
-from fastrobots._core import Robots, robots_url, url_path
+from fastrobots._core import Robots, robots_url, url_path, lint
 from fastrobots.client import fetch, FetchError
 
 
 @click.group()
-@click.version_option(version="0.1.0", prog_name="fastrobots")
+@click.version_option(version="0.2.0", prog_name="fastrobots")
 def main():
     """Blazingly fast robots.txt parser."""
     pass
@@ -91,6 +92,84 @@ def parse(url: str, as_json: bool):
     except FetchError as e:
         click.secho(f"Error: {e}", fg="red", err=True)
         sys.exit(1)
+
+
+@main.command("lint")
+@click.argument("url_or_file")
+@click.option(
+    "--strict", "-s",
+    is_flag=True,
+    help="Enable strict mode (report more issues)",
+)
+@click.option(
+    "--json", "-j", "as_json",
+    is_flag=True,
+    help="Output as JSON",
+)
+def lint_cmd(url_or_file: str, strict: bool, as_json: bool):
+    """Validate a robots.txt file and report issues."""
+    try:
+        # Check if it's a URL or file path
+        if url_or_file.startswith("http://") or url_or_file.startswith("https://"):
+            robots = fetch(url_or_file)
+            # Re-fetch content for linting
+            import httpx
+            response = httpx.get(robots_url(url_or_file), timeout=10.0)
+            content = response.text if response.status_code == 200 else ""
+            source = robots_url(url_or_file)
+        else:
+            content = Path(url_or_file).read_text()
+            source = url_or_file
+
+        result = lint(content, strict)
+
+        if as_json:
+            output = {
+                "source": source,
+                "is_valid": result.is_valid,
+                "errors": [{"line": i.line, "code": i.code, "message": i.message} for i in result.errors],
+                "warnings": [{"line": i.line, "code": i.code, "message": i.message} for i in result.warnings],
+                "info": [{"line": i.line, "code": i.code, "message": i.message} for i in result.info],
+            }
+            click.echo(json.dumps(output, indent=2))
+        else:
+            click.secho(f"Linting: {source}", fg="blue", bold=True)
+            click.echo()
+
+            if result.errors:
+                click.secho(f"Errors ({len(result.errors)}):", fg="red", bold=True)
+                for issue in result.errors:
+                    line_info = f"line {issue.line}: " if issue.line > 0 else ""
+                    click.echo(f"  ✗ [{issue.code}] {line_info}{issue.message}")
+                click.echo()
+
+            if result.warnings:
+                click.secho(f"Warnings ({len(result.warnings)}):", fg="yellow", bold=True)
+                for issue in result.warnings:
+                    line_info = f"line {issue.line}: " if issue.line > 0 else ""
+                    click.echo(f"  ⚠ [{issue.code}] {line_info}{issue.message}")
+                click.echo()
+
+            if result.info:
+                click.secho(f"Info ({len(result.info)}):", fg="cyan", bold=True)
+                for issue in result.info:
+                    line_info = f"line {issue.line}: " if issue.line > 0 else ""
+                    click.echo(f"  ℹ [{issue.code}] {line_info}{issue.message}")
+                click.echo()
+
+            if result.is_valid:
+                click.secho("✓ robots.txt is valid", fg="green", bold=True)
+            else:
+                click.secho("✗ robots.txt has errors", fg="red", bold=True)
+
+        sys.exit(0 if result.is_valid else 1)
+
+    except FetchError as e:
+        click.secho(f"Error: {e}", fg="red", err=True)
+        sys.exit(2)
+    except FileNotFoundError:
+        click.secho(f"Error: File not found: {url_or_file}", fg="red", err=True)
+        sys.exit(2)
 
 
 @main.command()
