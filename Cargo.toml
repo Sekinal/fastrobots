@@ -1,0 +1,21 @@
+[package]
+name = "fastrobots"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Blazingly fast robots.txt parser"
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.23", features = ["extension-module"] }
+regex = "1"
+url = "2"
+once_cell = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3

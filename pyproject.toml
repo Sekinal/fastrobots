@@ -1,0 +1,42 @@
+[project]
+name = "fastrobots"
+version = "0.1.0"
+description = "Blazingly fast robots.txt parser written in Rust"
+readme = "README.md"
+authors = [
+    { name = "Sekinal", email = "business@irvingernesto.com" }
+]
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.28.1",
+    "click>=8.3.1",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "License :: OSI Approved :: MIT License",
+]
+
+[project.scripts]
+fastrobots = "fastrobots.cli:main"
+
+[build-system]
+requires = ["maturin>=1.10,<2.0"]
+build-backend = "maturin"
+
+[tool.maturin]
+features = ["pyo3/extension-module"]
+python-source = "python"
+module-name = "fastrobots._core"
+
+[dependency-groups]
+dev = [
+    "maturin>=1.10.2",
+    "pytest>=9.0.2",
+    "pytest-benchmark>=5.2.3",
+]
